@@ -1,0 +1,32 @@
+# Configuración y datos reales: nunca al repositorio
+config.json
+*.cred
+.env
+*.pem
+*.key
+*.csr
+*.cer
+*.crt
+
+# Índices, bases de datos y cachés
+*.sqlite
+*.sqlite3
+*.sqlite-*
+chroma/
+chroma_db/
+ocr/
+indice*/
+datos*/
+
+# Registros y auditoría
+*.log
+consultas.log
+
+# Cuadernos (pueden guardar salidas con contenido)
+*.ipynb
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

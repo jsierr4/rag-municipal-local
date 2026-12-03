@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cliente de pruebas del RAG</title>
+<style>
+:root{--fondo:#f3f5f6;--panel:#fff;--texto:#17242b;--suave:#54656e;--linea:#d5dde1;--marca:#0b5c6b;--sobre:#fff;
+--mio:#dcedf0;--ok:#1c6b3a;--mal:#a3231b;--aviso:#fff4d6;--avisot:#614700;--codigo:#eef2f4}
+@media (prefers-color-scheme:dark){:root{--fondo:#11191d;--panel:#182329;--texto:#e6edf0;--suave:#a3b4bc;--linea:#31424a;
+--marca:#6cc4d3;--sobre:#0c1a1e;--mio:#1f3d45;--ok:#79d19a;--mal:#ff9a90;--aviso:#3a3013;--avisot:#f4dc95;--codigo:#111b20}}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--fondo);color:var(--texto);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--linea)}
+h1{font-size:16px;margin:0}
+h2{font-size:15px;margin:0}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--linea);border-radius:6px;padding:6px 10px;min-height:36px}
+button{cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+button.principal{background:var(--marca);color:var(--sobre);border-color:var(--marca);font-weight:600}
+:focus-visible{outline:2px solid var(--marca);outline-offset:2px}
+.grupo{display:inline-flex}
+.grupo button{border-radius:0;margin-left:-1px}
+.grupo button:first-child{border-radius:6px 0 0 6px}
+.grupo button:last-child{border-radius:0 6px 6px 0}
+.grupo button[aria-pressed=true],.grupo button[aria-selected=true]{background:var(--marca);color:var(--sobre);border-color:var(--marca)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+section{min-height:0;min-width:0;display:flex;flex-direction:column}
+#chat{border-right:1px solid var(--linea)}
+.barra{display:flex;gap:10px;flex-wrap:wrap;align-items:end;padding:10px 16px;border-bottom:1px solid var(--linea)}
+label{display:grid;gap:2px;font-size:13px;color:var(--suave)}
+label select,label input{color:var(--texto);font-size:14px;max-width:100%}
+label.fila{display:flex;align-items:center;gap:6px;min-height:36px}
+label.fila input{min-height:0}
+.aviso{margin:0;padding:8px 16px;background:var(--aviso);color:var(--avisot);font-size:13px}
+#mensajes{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.globo{max-width:85%;padding:9px 13px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.yo{align-self:flex-end;background:var(--mio);border-bottom-right-radius:3px}
+.asistente{align-self:flex-start;background:var(--panel);border:1px solid var(--linea);border-bottom-left-radius:3px}
+.asistente.mal{border-color:var(--mal);color:var(--mal)}
+.fuentes{margin:8px 0 0;padding:0 0 0 18px;font-size:13px;color:var(--suave);white-space:normal}
+.vacio{color:var(--suave);max-width:46ch}
+form.enviar{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--linea);background:var(--panel)}
+form.enviar textarea{flex:1;resize:none;height:46px}
+.hoja{flex:1;overflow:auto;padding:14px 16px;min-height:0}
+pre{margin:4px 0 14px;padding:10px;background:var(--codigo);border-radius:6px;font:13px/1.45 Consolas,ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.estado{font-weight:600;font-variant-numeric:tabular-nums}
+.bien{color:var(--ok)}.falla{color:var(--mal)}
+#manual{width:100%;height:150px;font:13px/1.45 Consolas,ui-monospace,monospace}
+.prueba{display:grid;grid-template-columns:72px minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--linea)}
+.prueba .ap{font-size:13px;color:var(--suave)}
+.prueba .det{grid-column:2/-1;font-size:13px;color:var(--suave);overflow-wrap:anywhere}
+.prueba .det:empty{display:none}
+[hidden]{display:none!important}
+@media (max-width:820px){body{height:auto}main{grid-template-columns:1fr}#chat{border-right:0;min-height:80dvh}.hoja{overflow:visible}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Cliente de pruebas del RAG</h1>
+  <div class="grupo" role="group" aria-label="Con qué se habla">
+    <button id="mDemo" aria-pressed="true">Intranet simulada</button>
+    <button id="mReal" aria-pressed="false">RAG real</button>
+  </div>
+</header>
+<main>
+  <section id="chat" aria-label="Chat">
+    <div class="barra" id="barraDemo">
+      <label>Pregunta como <select id="usuario"></select></label>
+      <label>Token <select id="token"></select></label>
+      <label>Solo en la carpeta <input id="prefijo" placeholder="Opcional" autocomplete="off"></label>
+      <label class="fila"><input type="checkbox" id="directo" checked> En directo</label>
+      <button id="nueva">Nueva conversación</button>
+    </div>
+    <form class="barra" id="entrar" hidden>
+      <label>Usuario de Windows <input id="rUsuario" autocomplete="off" required></label>
+      <label>Contraseña <input id="rClave" type="password" autocomplete="off" required></label>
+      <button class="principal">Entrar</button>
+    </form>
+    <div class="barra" id="dentro" hidden><span id="rNombre"></span><button id="salir">Cerrar sesión</button></div>
+    <p class="aviso" id="aviso"></p>
+    <div id="mensajes" role="log" aria-live="polite"></div>
+    <form class="enviar" id="enviar">
+      <textarea id="texto" aria-label="Pregunta" placeholder="Escribe tu pregunta…"></textarea>
+      <button class="principal" id="botonEnviar">Enviar</button>
+    </form>
+  </section>
+  <section aria-label="Detalle técnico">
+    <div class="barra">
+      <div class="grupo" role="tablist" aria-label="Detalle">
+        <button role="tab" id="tPet" aria-selected="true" aria-controls="hPet">Petición</button>
+        <button role="tab" id="tRes" aria-selected="false" aria-controls="hRes">Respuesta</button>
+        <button role="tab" id="tPru" aria-selected="false" aria-controls="hPru">Pruebas</button>
+      </div>
+      <span class="estado" id="resumen"></span>
+    </div>
+    <div class="hoja" id="hPet" role="tabpanel" aria-labelledby="tPet">
+      <div id="detPet"><p class="vacio">Aquí verás la petición exacta que sale hacia la API cuando envíes una pregunta.</p></div>
+      <div id="zonaManual">
+        <h2>Enviar un JSON a mano</h2>
+        <p class="vacio">Se envía a POST /v1/chat con el usuario y el token elegidos.</p>
+        <textarea id="manual" aria-label="Cuerpo JSON" spellcheck="false"></textarea>
+        <button id="enviarManual">Enviar JSON</button>
+      </div>
+    </div>
+    <div class="hoja" id="hRes" role="tabpanel" aria-labelledby="tRes" hidden><p class="vacio">Aquí verás el estado, el tiempo, las cabeceras y el JSON que devuelve la API.</p></div>
+    <div class="hoja" id="hPru" role="tabpanel" aria-labelledby="tPru" hidden>
+      <p class="vacio">Usan personas y documentos inventados. Las que preguntan al modelo tardan unos segundos cada una.</p>
+      <p><button class="principal" id="todas">Ejecutar todas</button> <span id="cuenta" role="status"></span></p>
+      <div id="pruebas"></div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, clase, texto) => { const e = document.createElement(tag); if (clase) e.className = clase; if (texto != null) e.textContent = texto; return e; };
+const jsonBonito = x => typeof x === "string" ? x : JSON.stringify(x, null, 2);
+let modo = "demo", conversacion = null, ocupado = false, dentroReal = false;
+const charlas = { demo: [], real: [] };
+
+async function post(url, datos) {
+  return fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-Cliente-Pruebas": "1" }, body: JSON.stringify(datos) });
+}
+function bloque(destino, titulo, contenido) { destino.append(el("h2", "", titulo), el("pre", "", jsonBonito(contenido))); }
+function ver(cual) {
+  for (const [t, h] of [["tPet", "hPet"], ["tRes", "hRes"], ["tPru", "hPru"]]) {
+    $(t).setAttribute("aria-selected", t === cual); $(h).hidden = t !== cual;
+  }
+}
+for (const t of ["tPet", "tRes", "tPru"]) $(t).onclick = () => ver(t);
+
+function globo(clase, texto) {
+  const g = el("div", "globo " + clase, texto);
+  if (modo in charlas) charlas[modo].push(g);
+  $("mensajes").querySelector(".vacio")?.remove();
+  $("mensajes").append(g); g.scrollIntoView({ block: "end" });
+  return g;
+}
+function pintarCharla() {
+  $("mensajes").replaceChildren(...charlas[modo]);
+  if (!charlas[modo].length) $("mensajes").append(el("p", "vacio", modo === "demo"
+    ? "Prueba con «¿Cuál es el plazo de justificación de la subvención deportiva?» como Ana y después como Luis: solo Ana debe obtenerlo."
+    : "Entra con tu usuario de Windows y pregunta. Verás solo lo que puedes leer tú."));
+}
+function ponerFuentes(g, lista, texto) {
+  if (!lista.length) return;
+  const ul = el("ul", "fuentes");
+  for (const f of lista) ul.append(el("li", "", texto(f)));
+  g.append(ul);
+}
+function mostrarFin(estado, ms, cabeceras, cuerpo) {
+  const bien = estado < 400 && !cuerpo.error;
+  $("resumen").textContent = `${estado} · ${(ms / 1000).toFixed(1)} s`;
+  $("resumen").className = "estado " + (bien ? "bien" : "falla");
+  $("hRes").replaceChildren();
+  bloque($("hRes"), `Estado ${estado}`, `${ms} ms`);
+  if (cabeceras) bloque($("hRes"), "Cabeceras", cabeceras);
+  bloque($("hRes"), "Cuerpo", cuerpo);
+}
+function trabajar(si) { ocupado = si; $("botonEnviar").disabled = si; $("enviarManual").disabled = si; $("mDemo").disabled = si; $("mReal").disabled = si; }
+
+async function enviarIntranet(cuerpo, visible) {
+  trabajar(true);
+  globo("yo", visible);
+  const g = globo("asistente", "Pensando…");
+  let texto = "", primera = true;
+  const usuario = $("usuario").value;
+  try {
+    const r = await post("/api/enviar", { usuario, token: $("token").value, cuerpo });
+    if (!r.ok) throw new Error((await r.json()).error);
+    const lector = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let resto = "";
+    for (;;) {
+      const { value, done } = await lector.read();
+      if (done) break;
+      const lineas = (resto + value).split("\n"); resto = lineas.pop();
+      for (const l of lineas) {
+        const e = JSON.parse(l);
+        if (e.tipo === "peticion") {
+          $("detPet").replaceChildren();
+          bloque($("detPet"), "Petición", `${e.metodo} ${e.url}`);
+          bloque($("detPet"), "Cabeceras", e.cabeceras);
+          if (e.jwt.contenido) bloque($("detPet"), "Contenido del token", e.jwt);
+          bloque($("detPet"), "Cuerpo", e.cuerpo);
+        } else if (e.tipo === "token") {
+          if (primera) primera = false;
+          texto += e.t; g.textContent = texto;
+        } else if (e.tipo === "fallo") throw new Error(e.error);
+        else {
+          const j = e.cuerpo;
+          mostrarFin(e.estado, e.ms, e.cabeceras, j);
+          if (j.conversation_id) conversacion = j.conversation_id;
+          if (e.estado >= 400 || j.error) {
+            g.classList.add("mal"); g.textContent = `${e.estado} ${j.code || j.error?.code || ""}\n${j.message || j.error?.message || ""}`;
+          } else {
+            g.textContent = j.answer;
+            ponerFuentes(g, j.sources || [], f => `[${f.ref}] ${f.titulo}${f.pagina ? ", página " + f.pagina : ""} (${f.path})`);
+          }
+        }
+      }
+    }
+  } catch (err) { g.classList.add("mal"); g.textContent = err.message || "No hay conexión con el cliente."; }
+  trabajar(false); g.scrollIntoView({ block: "end" });
+}
+
+async function enviarReal(pregunta) {
+  trabajar(true);
+  globo("yo", pregunta);
+  const g = globo("asistente", "Buscando… puede tardar más de un minuto.");
+  $("detPet").replaceChildren();
+  bloque($("detPet"), "Petición", "POST /api/v1/consultar");
+  bloque($("detPet"), "Cabeceras", { "Content-Type": "application/json", Authorization: "Bearer (oculto)" });
+  bloque($("detPet"), "Cuerpo", { pregunta });
+  try {
+    const r = await post("/api/real/consultar", { pregunta });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    mostrarFin(d.estado, d.ms, d.cabeceras, d.cuerpo);
+    if (d.estado >= 400) {
+      if (d.estado === 401) sesionReal(null);
+      throw new Error(`${d.estado} ${d.cuerpo.error || ""}`);
+    }
+    g.textContent = d.cuerpo.respuesta;
+    ponerFuentes(g, d.cuerpo.elementos || [], e => e.titulo + (e.expediente ? ` (expediente ${e.expediente})` : ""));
+    if (!d.cuerpo.elementos?.length) ponerFuentes(g, d.cuerpo.fuentes || [], f => `${f.nombre}${f.pagina ? ", página " + f.pagina : ""} (${f.ruta_windows})`);
+  } catch (err) { g.classList.add("mal"); g.textContent = err.message; }
+  trabajar(false); g.scrollIntoView({ block: "end" });
+}
+
+function cuerpoDe(mensaje) {
+  const c = { message: mensaje, stream: $("directo").checked };
+  if (conversacion) c.conversation_id = conversacion;
+  if ($("prefijo").value.trim()) c.filtros = { ruta_prefijo: $("prefijo").value.trim() };
+  return c;
+}
+$("enviar").onsubmit = ev => {
+  ev.preventDefault();
+  const t = $("texto").value.trim();
+  if (!t || ocupado) return;
+  if (modo === "real" && !dentroReal) { $("rUsuario").focus(); return; }
+  $("texto").value = "";
+  if (modo === "real") enviarReal(t);
+  else { const c = cuerpoDe(t); $("manual").value = jsonBonito(c); enviarIntranet(c, t); }
+};
+$("texto").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("enviar").requestSubmit(); } };
+$("enviarManual").onclick = () => {
+  if (ocupado) return;
+  let c = $("manual").value;
+  try { c = JSON.parse(c); } catch { /* también se puede probar un JSON roto */ }
+  enviarIntranet(c, jsonBonito(c));
+};
+function nuevaConversacion() { conversacion = null; charlas.demo = []; if (modo === "demo") pintarCharla(); }
+$("nueva").onclick = nuevaConversacion;
+$("usuario").onchange = nuevaConversacion;
+
+function sesionReal(nombre) {
+  dentroReal = nombre !== null;
+  $("entrar").hidden = modo !== "real" || dentroReal; $("dentro").hidden = modo !== "real" || !dentroReal;
+  $("rNombre").textContent = nombre || "";
+}
+function cambiar(m) {
+  modo = m;
+  $("mDemo").setAttribute("aria-pressed", m === "demo"); $("mReal").setAttribute("aria-pressed", m === "real");
+  $("barraDemo").hidden = m !== "demo"; $("zonaManual").hidden = m !== "demo";
+  sesionReal(dentroReal ? $("rNombre").textContent : null);
+  $("aviso").textContent = m === "demo"
+    ? "Personas y documentos inventados. La API, la búsqueda y el modelo son los de verdad."
+    : "Documentos municipales reales, con tu cuenta y tus permisos. No copies las respuestas a servicios de Internet.";
+  pintarCharla();
+}
+$("mDemo").onclick = () => cambiar("demo");
+$("mReal").onclick = () => cambiar("real");
+$("entrar").onsubmit = async ev => {
+  ev.preventDefault();
+  const clave = $("rClave").value; $("rClave").value = "";
+  try {
+    const r = await post("/api/real/entrar", { usuario: $("rUsuario").value, clave });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    sesionReal(j.nombre); $("texto").focus();
+  } catch (err) { globo("asistente mal", err.message); }
+};
+$("salir").onclick = async () => {
+  try { await post("/api/real/salir", {}); } catch { /* caducará sola */ }
+  charlas.real = []; $("hRes").replaceChildren(); $("detPet").replaceChildren(); sesionReal(null); pintarCharla();
+};
+
+async function probar(fila) {
+  fila.boton.disabled = true; fila.estado.textContent = "En curso…"; fila.estado.className = "estado"; fila.det.textContent = "";
+  let j;
+  try {
+    const r = await post("/api/probar", { id: fila.id });
+    j = await r.json();
+    if (!r.ok) j = { ok: false, detalle: j.error, ms: 0 };
+  } catch { j = { ok: false, detalle: "No hay conexión con el cliente.", ms: 0 }; }
+  fila.estado.textContent = `${j.ok ? "Correcta" : "Falla"} · ${(j.ms / 1000).toFixed(1)} s`;
+  fila.estado.className = "estado " + (j.ok ? "bien" : "falla");
+  fila.det.textContent = j.detalle; fila.boton.disabled = false;
+  return j.ok;
+}
+(async () => {
+  const i = await (await fetch("/api/info")).json();
+  for (const u of i.usuarios) $("usuario").append(new Option(u.nombre, u.cuenta));
+  for (const [k, v] of Object.entries(i.tokens)) $("token").append(new Option(v, k));
+  $("prefijo").title = "Por ejemplo " + i.unc + "\\Deportes\\";
+  $("manual").value = jsonBonito({ message: "¿Cuál es el horario del registro general?", stream: false });
+  const filas = i.pruebas.map(p => {
+    const d = el("div", "prueba"), f = { id: p.id, estado: el("span", "estado", "Sin ejecutar"), det: el("span", "det"), boton: el("button", "", "Probar") };
+    f.boton.setAttribute("aria-label", "Probar: " + p.titulo);
+    d.append(el("span", "ap", p.apartado), el("span", "", p.titulo), f.estado, f.boton, f.det);
+    f.boton.onclick = () => probar(f); $("pruebas").append(d); return f;
+  });
+  $("todas").onclick = async () => {
+    $("todas").disabled = true; let bien = 0, n = 0;
+    for (const f of filas) { $("cuenta").textContent = `${n} de ${filas.length}…`; bien += await probar(f); n++; }
+    $("cuenta").textContent = `${bien} de ${filas.length} correctas`; $("todas").disabled = false;
+  };
+  cambiar("demo");
+})();
+</script>
+</body>
+</html>

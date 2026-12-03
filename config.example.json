@@ -1,0 +1,24 @@
+{
+  "base": "/mnt/recurso",
+  "carpetas": ["Carpeta1", "Carpeta2"],
+  "db": "/var/lib/rag/rag.sqlite",
+  "chroma": "http://127.0.0.1:8000",
+  "ocr_cache": "/var/lib/rag/ocr",
+  "hilos_ocr": 2,
+  "exigir_sin_internet": true,
+
+  "ldap_servidor": "dc01.ejemplo.local",
+  "ldap_base": "DC=ejemplo,DC=local",
+  "dominio": "ejemplo.local",
+  "ca_certificado": "/var/lib/rag/EJEMPLO-Root-CA.pem",
+  "exigir_lista": true,
+  "usuarios_app": ["usuario.ejemplo"],
+
+  "unc_base": "\\\\servidor-ficheros\\recurso",
+  "municipio": "Villaejemplo",
+  "descargas": true,
+  "descarga_max_mb": 200,
+
+  "intranet_claves": {"clave-1": "/var/lib/rag/intranet_clave_publica.pem"},
+  "ldap_cuenta_rag": "svc-rag-lectura"
+}
